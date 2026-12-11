@@ -817,6 +817,18 @@ else()
         add_custom_command(TARGET acnh POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_if_different
                            "${NX_DLSS_DIR}/bin/nvngx_dlss.dll" $<TARGET_FILE_DIR:acnh>)
     endif()
+    # HD Rumble and DualSense HD haptics: RenHDrum's recomp bridge (C, Windows only), which loads renhdrum.dll from
+    # beside the exe at run time; tools/setup_acnh.py fetches both into private/third_party/renhdrum.
+    set(NX_RENHDRUM_DIR "${CMAKE_SOURCE_DIR}/private/third_party/renhdrum")
+    if(EXISTS "${NX_RENHDRUM_DIR}/bridge/renhdrum_recomp_bridge.c" AND EXISTS "${NX_RENHDRUM_DIR}/bin/renhdrum.dll")
+        target_sources(acnh PRIVATE "${NX_RENHDRUM_DIR}/bridge/renhdrum_recomp_bridge.c")
+        set_source_files_properties("${NX_RENHDRUM_DIR}/bridge/renhdrum_recomp_bridge.c" PROPERTIES
+                                    SKIP_PRECOMPILE_HEADERS ON)
+        target_include_directories(acnh PRIVATE "${NX_RENHDRUM_DIR}/bridge" "${NX_RENHDRUM_DIR}/include")
+        target_compile_definitions(acnh PRIVATE NX_RENHDRUM)
+        add_custom_command(TARGET acnh POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                           "${NX_RENHDRUM_DIR}/bin/renhdrum.dll" $<TARGET_FILE_DIR:acnh>)
+    endif()
     if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
         # No fused multiply-add the guest code did not ask for (its float results must match).
         target_compile_options(acnh PRIVATE /clang:-ffp-contract=off)

@@ -16,6 +16,7 @@ Stages: tools -> game -> version -> recompile -> shaders -> fonts -> build. Ever
 private/third_party and uses the Visual Studio C++ build tools found by vswhere (the Windows SDK and C runtime).
 """
 import argparse
+import hashlib
 import os
 import platform
 import re
@@ -46,6 +47,21 @@ IMGUI = "1.91.9"
 DOTNET = "10.0.401"
 FFX = "v2.4.0"  # Windows only: AMD FidelityFX SDK (MIT): the API headers and its signed Vulkan DLLs (temporal AA)
 DLSS = "v310.9.16"  # Windows only: NVIDIA DLSS SDK: NGX headers, its static library and nvngx_dlss.dll (DLAA)
+# Windows only: RenHDrum (MIT OR Apache-2.0): renhdrum.dll, its header and its recomp bridge (HD Rumble, DualSense HD
+# haptics). The DLL is loaded at run time, so each file is pinned to the release's SHA-256.
+RENHDRUM = "v0.8.0"
+RENHDRUM_FILES = {
+    "bin/renhdrum.dll": ("releases/download/{v}/renhdrum.dll",
+                         "cbacf4eae2527bda6835b155c5d03da519723dfef4aa0b61d61ac796645c7338"),
+    "include/renhdrum.h": ("releases/download/{v}/renhdrum.h",
+                           "21d737f7de0c866d34e2698e2a47d49985728a0d068ec5c10f9ed60f03f38925"),
+    "bridge/renhdrum_recomp_bridge.c": ("raw/{v}/integrations/recomp-c/bridge/renhdrum_recomp_bridge.c",
+                                        "da6206f392eb2f13fadbf4fa282312699fa633cffd1bf5f4f9c9c09df678a941"),
+    "bridge/renhdrum_recomp_bridge.h": ("raw/{v}/integrations/recomp-c/bridge/renhdrum_recomp_bridge.h",
+                                        "7e2743c1ffb5be4c7fec73d72e0de4d2f05bb292b847bcac36c57a4b8480a95f"),
+    "LICENSE-MIT": ("raw/{v}/LICENSE-MIT", "c5da914f2cab69c1719b4729f9a8af6db1dda3a721589846d3f06ec0703e9baf"),
+    "NOTICE": ("raw/{v}/NOTICE", "60aaaf441287912ef8633f63ebaa5a582ac41085ef14daea0057eba0c7bacc6e"),
+}
 
 
 def say(stage):
@@ -128,6 +144,21 @@ def fetch(url, dest_dir, strip=True, py=None):
             members = [m for m in t.getmembers() if stripped(m)]
             t.extractall(dest_dir, members=members, filter="data")
     os.remove(tmp)
+
+
+def fetch_renhdrum():
+    """RENHDRUM_FILES into private/third_party/renhdrum (also run by tools/package_release_win.sh)."""
+    for rel, (path, sha) in RENHDRUM_FILES.items():
+        out = os.path.join(T, "renhdrum", *rel.split("/"))
+        if os.path.exists(out):
+            continue
+        os.makedirs(os.path.dirname(out), exist_ok=True)
+        with urllib.request.urlopen(f"https://github.com/trzz1214/RenHDrum/{path.format(v=RENHDRUM)}") as r:
+            data = r.read()
+        if hashlib.sha256(data).hexdigest() != sha:
+            fail(f"RenHDrum {RENHDRUM} {rel}: SHA-256 does not match the release's")
+        with open(out, "wb") as f:
+            f.write(data)
 
 
 def recomp_hash():
@@ -412,6 +443,7 @@ def main():
                 with urllib.request.urlopen(url) as r, open(out + ".download", "wb") as f:
                     shutil.copyfileobj(r, f, 1 << 20)
                 os.replace(out + ".download", out)
+        fetch_renhdrum()
         llvm = os.path.join(T, f"llvm-{LLVM}")
         if not os.path.exists(os.path.join(llvm, "bin", "clang-cl.exe")):
             print(f"downloading LLVM {LLVM} (about 265 MB)", flush=True)

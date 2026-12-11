@@ -10,6 +10,9 @@
 #include "ipc.h"
 #include "platform.h"
 #include "types/hid.h"
+#if defined(NX_RENHDRUM)
+#include "renhdrum_recomp_bridge.h"
+#endif
 
 namespace nx {
 
@@ -53,7 +56,7 @@ uint32_t send_vibration_values(IpcCtx& c) {
     // Keep each device's latest value; the game may update them separately.
     static Vibration devices[kDeviceCount];
     const auto now = Clock::now();
-    bool player_one = false;
+    bool player_one = false, hd = false;
     const uint64_t count = handles.size / handle_size;
     for (uint64_t i = 0; i < count; ++i) {
         const uint32_t handle = ld<uint32_t>(handles.addr + i * handle_size);
@@ -62,10 +65,22 @@ uint32_t send_vibration_values(IpcCtx& c) {
         if (device >= kDeviceCount) continue;
         player_one = true;
         const auto* value = as<VibrationValue>(values.addr + i * value_size);
+        static bool tuned[kDeviceCount];  // whether the game plays frequencies other than the neutral 160 / 320 Hz
+        if (!tuned[device] && (value->frequency_low != 160.0f || value->frequency_high != 320.0f)) {
+            tuned[device] = true;
+            log("hid: vibration device %u at %.0f / %.0f Hz", device, value->frequency_low, value->frequency_high);
+        }
+#if defined(NX_RENHDRUM)
+        // The raw values, frequencies included, before the two-motor mix. A combined device has no sides: both.
+        for (uint32_t side : {kLeft, kRight})
+            if (device == side || device == kCombined)
+                hd |= rh_vibration(int(side), value->amplitude_low, value->frequency_low, value->amplitude_high,
+                                   value->frequency_high) != 0;
+#endif
         devices[device] = {amplitude(value->amplitude_low), amplitude(value->amplitude_high),
                            now + std::chrono::milliseconds(kDurationMs)};
     }
-    if (player_one) {
+    if (player_one && !hd) {  // hd: RenHDrum played it on every controller it has (rh_vibration's 1)
         auto [low, high] = mix_vibrations(devices, now);
         plat::rumble(low, high, low > 0.001f || high > 0.001f ? kDurationMs : 0);
     }

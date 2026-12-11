@@ -402,6 +402,9 @@ const Entry kEn[] = {
     {"controls.glyphs.xbox", "Xbox"},
     {"controls.glyphs.playstation", "PlayStation"},
     {"controls.rumble", "Vibration"},
+    {"controls.hd_rumble", "HD Rumble"},
+    {"controls.hd_rumble.desc", "Plays the game's vibration in detail on a DualSense (HD haptics), Switch Pro or Xbox "
+                                "controller, through RenHDrum. Off: the same vibration as on any controller."},
     {"controls.background", "Controller in the background"},
     {"controls.background.desc", "Keeps the controller working in the game while another window is in front."},
     {"controls.deadzone", "Stick dead zone"},

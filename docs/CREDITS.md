@@ -28,6 +28,8 @@ Projects used or learned from:
   (`tools/shaders/hdr`, compiled with `tools/gen_spirv_inc.py`).
 - [ACNH 60 FPS + SpeedFix](https://github.com/tmouh/acnh-60fps) by tmouh (CC BY-NC 4.0): the 60 FPS game-speed
   rescaling; its patch of main 3.0.3 is in `prepare/recomp/acnh/`, unchanged.
+- HD Rumble by RenHDrum (Three-Dola), https://github.com/trzz1214/RenHDrum (MIT OR Apache-2.0): HD Rumble and
+  DualSense HD haptics on Windows (`renhdrum.dll` and its recomp bridge, fetched by `tools/setup_acnh.py`).
 - [NookKit](https://github.com/acnhmodding/nookkit) by acnhmodding: the JSON patch mod format.
 - [SDL3](https://github.com/libsdl-org/SDL), [Capstone](https://www.capstone-engine.org/), zstd, libvpx, libvorbis,
   AMD FidelityFX FSR 1.

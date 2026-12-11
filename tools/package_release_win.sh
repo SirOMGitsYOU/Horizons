@@ -54,6 +54,9 @@ for h in nvsdk_ngx.h nvsdk_ngx_defs.h nvsdk_ngx_defs_vk.h nvsdk_ngx_helpers.h nv
 get dlss/LICENSE.txt "$DLSS_URL/LICENSE.txt"
 get dlss/lib/nvsdk_ngx_d.lib "$DLSS_URL/lib/Windows_x86_64/x64/nvsdk_ngx_d.lib"
 get dlss/bin/nvngx_dlss.dll "$DLSS_URL/lib/Windows_x86_64/rel/nvngx_dlss.dll"
+# RenHDrum (HD Rumble, DualSense HD haptics): the files and SHA-256 tools/setup_acnh.py pins.
+"${PYTHON:-$(command -v python || command -v python3)}" -c \
+    'import sys; sys.path.insert(0, "tools"); import setup_acnh; setup_acnh.fetch_renhdrum()'
 
 echo "== launcher and player (clang-cl)"
 # Configured every time: CMake looks for the FidelityFX and DLSS SDKs when it configures.
@@ -77,13 +80,16 @@ cp "$BUILD/acnh_prepare.exe" "$R/acnh_prepare.exe"
 cp "$SDL/lib/x64/SDL3.dll" "$R/"
 # The FidelityFX and DLSS DLLs the player loads at run time (the build copies them beside acnh.exe only when it
 # compiled FSR / DLAA / FFX frame generation in), and their licences.
-for d in amd_fidelityfx_loader_vk.dll amd_fidelityfx_upscaler_vk.dll amd_fidelityfx_framegeneration_vk.dll nvngx_dlss.dll; do
-    [ -f "$BUILD/$d" ] || { echo "$BUILD/$d not found: the player was built without FidelityFX / DLSS"; exit 1; }
+for d in amd_fidelityfx_loader_vk.dll amd_fidelityfx_upscaler_vk.dll amd_fidelityfx_framegeneration_vk.dll nvngx_dlss.dll \
+         renhdrum.dll; do
+    [ -f "$BUILD/$d" ] || { echo "$BUILD/$d not found: the player was built without FidelityFX / DLSS / RenHDrum"; exit 1; }
     cp "$BUILD/$d" "$R/"
 done
 mkdir -p "$R/licenses"
 cp private/third_party/ffx/LICENSE.md "$R/licenses/FidelityFX-LICENSE.md"
 cp private/third_party/dlss/LICENSE.txt "$R/licenses/DLSS-LICENSE.txt"
+cp private/third_party/renhdrum/LICENSE-MIT "$R/licenses/RenHDrum-LICENSE.txt"
+cp private/third_party/renhdrum/NOTICE "$R/licenses/RenHDrum-NOTICE.txt"
 # libvpx, libvorbis and libogg (BSD, linked into acnh.exe): their licences, where vcpkg installs each port's
 for p in libvpx libvorbis libogg; do tools/copy_notice.sh "$R/licenses" $p optional "$MOVIE/share/$p/copyright"; done
 # The Visual C++ runtime the executables import (app-local: no installer needed).

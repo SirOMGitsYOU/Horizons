@@ -45,6 +45,25 @@
 #include "ui/amiibo_importer.h"
 #include "ui/ui.h"
 
+#if defined(NX_RENHDRUM)
+#include <cstdarg>
+#include <cstdio>
+
+#include "renhdrum_recomp_bridge.h"
+
+// What RenHDrum's recomp bridge asks of its host (integrations/recomp-c/README.md).
+extern "C" void hos_log(const char* fmt, ...) {
+    char line[512];
+    va_list a;
+    va_start(a, fmt);
+    std::vsnprintf(line, sizeof line, fmt, a);
+    va_end(a);
+    nx::log("%s", line);
+}
+extern "C" int64_t hos_now_ns(void) { return int64_t(nx::plat::monotonic_ns()); }
+extern "C" int hos_sdl_init(uint32_t subsystems) { return SDL_InitSubSystem(subsystems) ? 0 : -1; }
+#endif
+
 namespace nx {
 void olsc_backup_on_exit();  // hle_olsc.cpp
 void game_clock_save();     // game_clock.cpp: a faster clock's gained time into config.ini
@@ -279,12 +298,18 @@ static void sample_gamepads(const InputOptions& opt, PadState& p) {
         if (SDL_GamepadConnected(pad)) return false;
         nx::log("input: controller %s disconnected", name(SDL_GetGamepadName(pad)));
         if (pad == g_gamepad) g_gamepad = nullptr;
+#if defined(NX_RENHDRUM)
+        rh_detach(pad);
+#endif
         SDL_CloseGamepad(pad);
         return true;
     });
     static uint64_t next_scan = 0;  // new controllers: looked for 4 times a second, not on every loop
     if (const uint64_t now = monotonic_ns(); now >= next_scan) {
         next_scan = now + 250'000'000;
+#if defined(NX_RENHDRUM)
+        rh_set_enabled(nx::config_get_bool("input.hd_rumble", true));  // the settings screen's switch, live
+#endif
         int n = 0;
         SDL_JoystickID* ids = SDL_GetJoysticks(&n);
         std::vector<SDL_Gamepad*> found;
@@ -307,6 +332,9 @@ static void sample_gamepads(const InputOptions& opt, PadState& p) {
             if (SDL_Gamepad* pad = SDL_OpenGamepad(id)) {
                 refused.erase(id);
                 nx::log("input: controller %s (%04x:%04x)", name(SDL_GetGamepadName(pad)), vendor, product);
+#if defined(NX_RENHDRUM)
+                rh_attach(pad);
+#endif
                 found.push_back(pad);
                 continue;
             }
@@ -735,6 +763,10 @@ void sdl_main_loop() {
     // Gamepads once the game runs: their subsystem takes ~0.3 s to start on Windows (device enumeration), which the
     // boot then no longer waits for. On this thread, the one that samples them (sample_input).
     if (!SDL_InitSubSystem(SDL_INIT_GAMEPAD)) nx::fatal("SDL_InitSubSystem(gamepad): %s", SDL_GetError());
+#if defined(NX_RENHDRUM)
+    rh_set_switch_gen(1);  // before rh_load: Switch 1 vibration values
+    rh_load();             // renhdrum.dll beside the exe; without it every pad keeps SDL's rumble
+#endif
     for (;;) {
         SDL_Event e;
         while (SDL_PollEvent(&e)) {

@@ -1485,6 +1485,9 @@ void page_controls() {
               w);
     });
     row("controls.rumble", nullptr, [&](float w) { toggle("input.rumble", true, w); });
+#if defined(NX_RENHDRUM)
+    row("controls.hd_rumble", "controls.hd_rumble.desc", [&](float w) { toggle("input.hd_rumble", true, w); });
+#endif
 #if !defined(__ANDROID__)
     row("controls.background", "controls.background.desc", [&](float w) { toggle("input.background", false, w); });
 #endif

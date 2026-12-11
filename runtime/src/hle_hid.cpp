@@ -21,6 +21,9 @@
 #include "platform.h"
 #include "save_storage.h"
 #include "types/hid.h"
+#if defined(NX_RENHDRUM)
+#include "renhdrum_recomp_bridge.h"
+#endif
 
 namespace nx::nvn {
 float uw_factor();  // nvn_ultrawide.cpp: the picture's aspect over 16:9
@@ -380,6 +383,17 @@ void GetVibrationDeviceInfo(CPU& c) {
 void SendVibrationValue(CPU& c) {
     if (config_get_bool("input.rumble", true) && c.x[1]) {
         const auto* v = as<VibrationValue>(c.x[1]);
+#if defined(NX_RENHDRUM)
+        // The one device GetVibrationDeviceHandles gives drives both motors, so both of RenHDrum's sides. 1: RenHDrum
+        // played it on every controller it has, SDL's rumble stays off.
+        bool hd = false;
+        for (int side : {0, 1})
+            hd |= rh_vibration(side, v->amplitude_low, v->frequency_low, v->amplitude_high, v->frequency_high) != 0;
+        if (hd) {
+            c.x[0] = 0;
+            return;
+        }
+#endif
         float amp_low = v->amplitude_low, amp_high = v->amplitude_high;
         if (amp_low > 0.001f || amp_high > 0.001f) {
             plat::rumble(amp_low, amp_high, 60);

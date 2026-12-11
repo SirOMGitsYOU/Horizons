@@ -28,6 +28,9 @@
 #include "bug_report.h"
 #include "platform.h"
 #include "platform_sdl.h"
+#if defined(NX_RENHDRUM)
+#include "renhdrum_recomp_bridge.h"
+#endif
 
 namespace nx {
 void boot();
@@ -70,6 +73,9 @@ void start_thread(ThreadFn fn, void* arg, size_t stack_size) {
 
 void exit_thread() { ExitThread(0); }
 void exit_process(int code) {
+#if defined(NX_RENHDRUM)
+    rh_shutdown();  // ExitProcess runs no atexit: the DualSense speaker and triggers are released here
+#endif
     std::fflush(nullptr);
     ExitProcess(UINT(code));
 }
